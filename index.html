@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0b09">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jackpot">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Birthday Jackpot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a cosy, slightly grubby late-night arcade made for one person — cheeky, warm, a bit unhinged
+   IDEA: a low-poly PS1-era arcade cabinet world: every step is a "level" — mail, spin wheel, foil pack, scratchies
+   PICTURE: a pixelated 3D room of floating coins, gifts and clovers behind chunky pixel panels; a 3D prize wheel
+   COLOUR/TYPE: soot-brown dark, jackpot gold, clover green, arcade red; Press Start 2P headings, VT323 text
+   LAYOUT: one full-screen level at a time, centred, sized for a phone, CRT scanlines over everything */
+:root{--bg:#0e0b09;--panel:#2b2018;--gold:#ffd23f;--gold2:#c98a14;--green:#52e04a;--green2:#1f7a2a;--red:#e8402e;--cream:#f6ead0;--pink:#ff6fae;--ink:#1a120c}
+*{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 30%,#2a1c12,var(--bg) 70%);color:var(--cream);font:24px/1.2 VT323,ui-monospace,monospace;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pf{font-family:'Press Start 2P',ui-monospace,monospace;font-weight:400}
+.ext{font-family:'Press Start 2P',ui-monospace,monospace;color:var(--gold);line-height:1.25;text-shadow:2px 2px 0 var(--gold2),4px 4px 0 #8a5a0a,6px 6px 0 #4a2e05,8px 8px 0 #000;text-wrap:balance}
+.btn{appearance:none;border:4px solid #000;background:var(--gold);color:var(--ink);font:400 13px/1.4 'Press Start 2P',monospace;padding:14px 18px;min-height:52px;cursor:pointer;box-shadow:inset -4px -4px 0 var(--gold2),inset 4px 4px 0 #fff3a8,0 6px 0 #000;text-transform:uppercase}
+.btn:active{transform:translateY(4px);box-shadow:inset -4px -4px 0 var(--gold2),inset 4px 4px 0 #fff3a8,0 2px 0 #000}
+.btn:disabled{filter:grayscale(1) brightness(.6);cursor:default;transform:none}
+.btn.red{background:var(--red);color:#fff;box-shadow:inset -4px -4px 0 #8f1a10,inset 4px 4px 0 #ff9a80,0 6px 0 #000}
+.btn:focus-visible,.link:focus-visible{outline:4px solid var(--pink);outline-offset:3px}
+.link{background:none;border:0;color:#d9c9a3;font:22px VT323,monospace;text-decoration:underline;min-height:44px;padding:0 8px;cursor:pointer}
+.screen{position:relative;z-index:1;min-height:100vh;min-height:100dvh;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:18px 14px;text-align:center}
+.screen.on{display:flex}
+.blink{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+#bg3d{position:fixed;inset:0;width:100%;height:100%;z-index:0;image-rendering:pixelated;pointer-events:none}
+#crt{position:fixed;inset:0;z-index:30;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.7));animation:flick 4s steps(2) infinite}
+@keyframes flick{50%{opacity:.85}}
+#resetBtn{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));z-index:31;appearance:none;border:3px solid #000;background:var(--panel);color:var(--cream);font:10px 'Press Start 2P',monospace;padding:8px;min-height:36px;cursor:pointer;box-shadow:0 4px 0 #000}
+#mute{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:31;appearance:none;border:3px solid #000;background:var(--panel);color:var(--gold);font:10px 'Press Start 2P',monospace;padding:8px;min-height:36px;cursor:pointer;box-shadow:0 4px 0 #000}
+.px{display:block;image-rendering:pixelated;shape-rendering:crispEdges}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg3d" aria-hidden="true"></canvas>
+<button id="mute" aria-label="Sound on or off">♪ ON</button>
+<button id="resetBtn" aria-label="Restart the whole game">↺ RESET</button>
+
+<!-- ================= LEVEL 1: MAIL ================= -->
+<style>
+#env .sub{margin:0;max-width:24ch;color:#d9c9a3}
+.envwrap{position:relative;width:min(84vw,360px);aspect-ratio:1.5;margin-top:clamp(80px,20vw,130px);transform:perspective(900px) rotateX(14deg) rotateY(-10deg);animation:hover 3s ease-in-out infinite}
+@keyframes hover{50%{transform:perspective(900px) rotateX(10deg) rotateY(-4deg) translateY(-8px)}}
+.envwrap.open{animation:none;transform:perspective(900px) rotateX(6deg)}
+.eback{position:absolute;inset:0;background:#b8336a;border:4px solid #000}
+.eletter{position:absolute;left:7%;right:7%;top:6%;height:88%;z-index:1;background:var(--green2);border:4px solid #000;display:grid;place-items:center;padding:0 8%;transition:transform 1s .55s cubic-bezier(.3,1.2,.5,1);background-image:repeating-conic-gradient(#2a9a36 0 25%,var(--green2) 0 50%);background-size:8px 8px}
+.eletter span{font-size:clamp(10px,3vw,13px)}
+.efront{position:absolute;inset:0;z-index:2;background:var(--pink);clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%);box-shadow:inset 0 -8px 0 #c94a85}
+.efront::after{content:"";position:absolute;inset:0;border:4px solid #000;border-top:0}
+.efront .to{position:absolute;left:0;right:0;bottom:12%;font-size:clamp(9px,2.6vw,11px);color:var(--ink)}
+.eflap{position:absolute;left:0;right:0;top:0;height:62%;z-index:3;transform-origin:50% 0;clip-path:polygon(0 0,100% 0,50% 100%);background:#ff8cc0;transition:transform .8s steps(8),z-index 0s .4s}
+.seal{position:absolute;left:50%;top:62%;z-index:4;transform:translate(-50%,-50%);width:68px;height:68px;border:4px solid #000;background:var(--red);cursor:pointer;display:grid;place-items:center;box-shadow:inset -4px -4px 0 #8f1a10,inset 4px 4px 0 #ff9a80,0 6px 0 #000;animation:pulse 1s steps(2) infinite}
+.seal svg{width:40px;height:34px}
+@keyframes pulse{50%{transform:translate(-50%,-50%) scale(1.1)}}
+.envwrap.open .seal{animation:none;opacity:0;pointer-events:none}
+.envwrap.open .eflap{transform:rotateX(180deg);z-index:0}
+.envwrap.open .eletter{transform:translateY(-58%)}
+#env.opened .sub,#env.opened .tap{visibility:hidden}
+.tap{margin:0;color:var(--gold);font-size:11px}
+</style>
+<section class="screen on" id="env">
+  <h1 class="ext" style="font-size:clamp(20px,6vw,30px);margin:0">YOU'VE GOT<br>MAIL!</h1>
+  <p class="sub">Level 1: read the card. No skipping, cheater.</p>
+  <div class="envwrap" id="envwrap">
+    <div class="eback"></div>
+    <div class="eletter"><span class="ext">HAPPY BIRTHDAY, SLAG!</span></div>
+    <div class="efront"><span class="to pf">FOR YOU ♥</span></div>
+    <div class="eflap"></div>
+    <button class="seal" id="seal" aria-label="Break the seal and open the envelope"><svg class="px" data-px="heart" data-c="#fff"></svg></button>
+  </div>
+  <p class="tap pf blink" id="tapSeal">TAP THE SEAL</p>
+</section>
+
+<!-- ================= THE CARD ================= -->
+<style>
+#card{justify-content:flex-start;padding:16px 12px 44px}
+.cardbox{position:relative;width:min(100%,600px);perspective:1400px}
+.paper{position:relative;background:var(--cream);color:#2a1a10;border:4px solid #000;box-shadow:inset -6px -6px 0 #d9c49a,8px 8px 0 #000;padding:clamp(22px,6vw,44px) clamp(18px,6vw,44px) 30px;text-align:left}
+.paper.closed{height:calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden}
+.paper p{font:clamp(24px,6.4vw,28px)/1.18 VT323,monospace;margin:0 0 22px}
+.paper .hi{font:clamp(14px,4vw,17px)/1.5 'Press Start 2P',monospace;color:#b8336a}
+.paper .div{text-align:center;color:#b8336a;letter-spacing:.4em}
+.paper .sign{text-align:right}
+.paper .sign b{display:block;font:400 clamp(13px,3.8vw,16px)/1.6 'Press Start 2P',monospace;color:#b8336a;margin-top:6px}
+.cover{position:absolute;inset:0;z-index:2;transform-origin:0 50%;transition:transform 1s steps(10),opacity .2s .9s;backface-visibility:hidden;cursor:pointer;border:4px solid #000;color:#fff;font:inherit;
+ background:repeating-conic-gradient(#2a9a36 0 25%,var(--green2) 0 50%) 0 0/8px 8px;box-shadow:inset 0 0 0 8px var(--gold),inset 0 0 0 12px #000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:30px}
+.cover .big{font-size:clamp(24px,8vw,44px)}
+.cover .deco{display:flex;gap:14px}
+.cover .deco svg{width:36px;height:30px}
+.cover .small{font:11px 'Press Start 2P',monospace;color:var(--gold)}
+.cover.open{transform:rotateY(-178deg);opacity:0;pointer-events:none}
+.unlock{display:flex;justify-content:center;margin-top:24px;opacity:0;transform:translateY(16px);transition:all .5s;pointer-events:none}
+.unlock.on{opacity:1;transform:none;pointer-events:auto}
+.keep{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;background:var(--panel);border:4px solid #000;color:var(--gold);font:10px 'Press Start 2P',monospace;padding:10px 14px;box-shadow:0 4px 0 #000;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.keep[hidden]{display:block;opacity:0}
+</style>
+<section class="screen" id="card">
+  <div class="cardbox">
+    <article class="paper closed" id="paper">
+      <p class="hi">Dearest of Bübsys,</p>
+      <p>I sit here, with a hole in my neck and a poo brewing in my bowel, penning this letter to you on the eve eve of our 30th Birthday. You, all tannin stained and cute, are in the other room wrapping my presents…and likely thinking about my schlong (seriously, is that all you think about?!).</p>
+      <p>Squid, I wanted to tell you… <em>*knock knock knock*</em>…</p>
+      <p>“You can wrap now, I’m done - just don’t go into my office.” (Ugghhh, that’s where my presents are, slag). Sorry, Bub, Holy Moly needs to wrap in your office - I’ll sort your presents out and continue writing later…</p>
+      <p class="div">· · · · ·</p>
+      <p>Alright, now it’s 7:19am and I’m pushing out a fatty before taking the bins out and getting my crater stuffed. Thank you for the coffee, btw, it’s very good. God it’s tasty - just like you, my little coffee bean.</p>
+      <p>I’ll continue this letter when I’m in the waiting room or on the train, see you soon.</p>
+      <p class="div">· · · · ·</p>
+      <p>Now, I can finally concentrate on this letter! I’ve just boarded the train and have smooshed into a corner so no one can read what I’m about to write - it may destroy my street cred and public perception as a highly masculine brute. But, you know what, I don’t care - I’m proud of my softer side. #modernman</p>
+      <p>Shaemus, 30 years ago today the world became a whole lot better…because you were in it. In all my 30 years of existence, I have not met another person quite as special as you.</p>
+      <p>They say don’t meet your heroes, well, I sleep with mine. And I don’t use that term lightly - I truly mean it, you are my hero. You are someone I aspire to be like, someone I so desperately try to impress and someone who is loved by so many.</p>
+      <p>Over the last 30 years, but 17 specifically, I have been lucky enough to witness firsthand your metamorphosis from a pretty, young girl into a beautiful, articulate, intelligent young woman. And I couldn’t be more proud of you. How someone of your calibre continues to choose to be with someone like me is baffling, but I do my best to hopefully keep you around because truth is, I really love you.</p>
+      <p>Gorgeous girl, if “calendarcalculator.com” is correct, I’ve confessed my love for you (and told you how beautiful you are) for 6,138 days straight. Each and every time I’ve said that, I mean it. And each and every time I will continue to say it, I will mean it. You truly are the most beautiful, special person to me.</p>
+      <p>Now, I better wrap this up so you can get to your presents! So, if you take anything away from my ramblings take this: Sossy, you are my rock, you are my life, you are my everything. You are my best friend, my favourite person and the most amazing girl I have ever met. I loved you then. I love you now. I will love you always. I cannot wait for what the next 30 years, let alone the next few, holds for you, and for us.</p>
+      <p>Keep shining gorgeous girl, forever your cheerleader and number one fan.</p>
+      <p class="sign">Love always,<b>Your Beaudi-man x</b></p>
+      <div id="endmark" style="height:1px"></div>
+      <div class="unlock" id="unlock"><button class="btn" id="toGift">I read it ♥ next level</button></div>
+    </article>
+    <button class="cover" id="cover" aria-label="Open the card">
+      <span class="deco"><svg class="px" data-px="heart" data-c="#ff6fae"></svg><svg class="px" data-px="clover" data-c="#52e04a"></svg><svg class="px" data-px="heart" data-c="#ff6fae"></svg></span>
+      <span class="big ext">HAPPY BIRTHDAY, SLAG!</span>
+      <span class="small blink">▶ TAP TO OPEN</span>
+    </button>
+  </div>
+  <div class="keep" id="keep" hidden>KEEP READING ↓</div>
+</section>
+
+<!-- ================= LEVEL 2: SPIN THE WHEEL ================= -->
+<style>
+#wheel{gap:12px;justify-content:flex-start;padding-top:22px}
+#wheel .sub{margin:0;max-width:30ch;color:#d9c9a3}
+.wheelbox{position:relative;width:min(92vw,440px,calc(100dvh - 330px));min-width:260px;aspect-ratio:1}
+.wheelbox canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.inv{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:min(92vw,440px)}
+.slot{aspect-ratio:1;border:3px solid #000;background:var(--panel);display:grid;place-items:center;box-shadow:inset -3px -3px 0 rgba(0,0,0,.4),inset 3px 3px 0 rgba(255,255,255,.08);position:relative}
+.slot svg{width:70%;height:60%}
+.slot.done{background:#3a2a1c}.slot.done svg{opacity:.35}
+.slot.done::after{content:"✓";position:absolute;font:12px 'Press Start 2P',monospace;color:var(--green);text-shadow:2px 2px 0 #000}
+.slot b{position:absolute;left:3px;top:2px;font:7px 'Press Start 2P',monospace;color:#d9c9a3}
+</style>
+<section class="screen" id="wheel">
+  <h2 class="ext" style="font-size:clamp(18px,5.6vw,28px);margin:0">LEVEL 2:<br>SPIN TO WIN</h2>
+  <p class="sub" id="wheelSub">Seven presents are waiting for you. Spin to find out which one you open next.</p>
+  <div class="wheelbox" id="wheelbox"></div>
+  <button class="btn red" id="spin">SPIN!</button>
+  <div class="inv" id="inv" aria-label="Presents opened"></div>
+  <button class="link reread">Read my card again</button>
+</section>
+
+<!-- ================= LEVEL 3: THE PACK ================= -->
+<style>
+#intro .lead{margin:0;max-width:26ch;color:#d9c9a3}
+#intro .lead b{color:var(--gold);font-weight:400}
+.pack{position:relative;width:min(70vw,270px,calc((100dvh - 320px)*.72));aspect-ratio:.72;margin-top:10px;transform:perspective(900px) rotateY(-14deg) rotateX(6deg);animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:perspective(900px) rotateY(-6deg) rotateX(4deg) translateY(-8px)}}
+.pack.ripped{animation:none}
+.body{position:absolute;inset:14% 0 0;border:4px solid #000;background:repeating-conic-gradient(#2a9a36 0 25%,var(--green2) 0 50%) 0 0/8px 8px;box-shadow:inset 8px 0 0 rgba(255,255,255,.15),inset -10px 0 0 rgba(0,0,0,.35),10px 10px 0 #000}
+.plabel{position:absolute;inset:22% 7% auto;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px}
+.plabel .t{font-size:clamp(13px,4.6vw,18px)}
+.plabel .count{background:var(--ink);border:4px solid #000;outline:3px solid var(--gold);padding:8px 10px;font:9px/1.6 'Press Start 2P',monospace;color:var(--cream)}
+.plabel .count b{display:block;font-size:22px;color:var(--gold);font-weight:400}
+.plabel svg{width:44px;height:44px}
+.strip{position:absolute;left:0;right:0;top:0;height:16%;border:4px solid #000;background:var(--red);touch-action:none;cursor:ew-resize;transition:transform .7s steps(7),opacity .7s;transform-origin:100% 100%;z-index:2;box-shadow:inset 0 -6px 0 #8f1a10}
+.strip .hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:9px 'Press Start 2P',monospace;color:#fff}
+.tearline{position:absolute;left:0;right:0;top:16%;height:4px;z-index:3;background:repeating-linear-gradient(90deg,#fff 0 8px,transparent 8px 14px);pointer-events:none}
+.rip{position:absolute;left:0;top:calc(16% - 4px);height:12px;width:0;z-index:4;pointer-events:none;background:#000}
+.pack.ripped .strip{transform:translate(30%,-160%) rotate(24deg);opacity:0}
+.pack.ripped .rip,.pack.ripped .tearline{opacity:0}
+.peek{position:absolute;left:12%;right:12%;top:8%;height:28%;border:4px solid #000;background:repeating-conic-gradient(from 0deg at 50% 100%,#3fa9f5 0 8deg,#1d5fa8 8deg 16deg);transform:translateY(40%);transition:transform .8s .3s steps(6);z-index:0}
+.peek:nth-child(2){left:16%;right:8%;background:repeating-conic-gradient(from 0deg at 50% 100%,#ff6fae 0 8deg,#b8336a 8deg 16deg);transition-delay:.4s}
+.pack.ripped .peek{transform:translateY(-60%) rotate(var(--r,0deg))}.pack.ripped .peek:nth-child(2){--r:7deg}
+.swipe{margin:0;color:var(--gold);font-size:10px}
+</style>
+<section class="screen" id="intro">
+  <h2 class="ext" style="font-size:clamp(18px,5.6vw,28px);margin:0">BONUS ROUND!</h2>
+  <p class="lead">You've got a chance to win <b>TWO TOP PRIZES</b>, hidden in this pack of five scratchies.</p>
+  <div class="pack" id="pack">
+    <div class="peek"></div><div class="peek"></div>
+    <div class="body"></div>
+    <div class="plabel">
+      <span class="t ext">BIRTHDAY JACKPOT</span>
+      <svg class="px" data-px="clover" data-c="#52e04a"></svg>
+      <span class="count"><b>5</b>SCRATCHIES</span>
+    </div>
+    <div class="tearline"></div><div class="rip" id="rip"></div>
+    <div class="strip" id="strip" role="button" tabindex="0" aria-label="Tear open the pack"><span class="hint">✂ TEAR HERE ▶</span></div>
+  </div>
+  <p class="swipe pf blink" id="swipe">SWIPE ACROSS THE TOP ▶</p>
+  <button class="link reread">Read my card again</button>
+</section>
+
+<!-- ================= LEVEL 4: SCRATCHIES ================= -->
+<style>
+#play{justify-content:flex-start;gap:10px;padding-top:12px}
+.progress{display:flex;align-items:center;gap:6px;font:10px 'Press Start 2P',monospace;color:#d9c9a3}
+.progress i{width:22px;height:10px;border:2px solid #000;background:#3a2a1c}
+.progress i.done{background:var(--gold)}.progress i.now{background:var(--cream)}
+.stage{width:100%;display:flex;justify-content:center;flex:1;align-items:center}
+.ticket{--a:#e8402e;--b:#a82418;--dark:#3a0c08;container-type:inline-size;position:relative;width:min(94vw,440px);border:4px solid #000;background:repeating-conic-gradient(from 0deg at 50% 18%,var(--a) 0 10deg,var(--b) 10deg 20deg);box-shadow:inset 0 0 0 4px var(--gold),inset 0 0 0 8px #000,10px 10px 0 #000;animation:slidein .5s steps(6);padding:10px 0 0}
+@keyframes slidein{from{transform:translateY(80px);opacity:0}}
+.ticket[data-h="1"]{--a:#2a9a36;--b:#1f7a2a;--dark:#0b2a0e}
+.ticket[data-h="2"]{--a:#3fa9f5;--b:#1d5fa8;--dark:#0a2140}
+.ticket[data-h="3"]{--a:#b04fd8;--b:#6d2a94;--dark:#26103a}
+.ticket[data-h="4"]{--a:#ff9a1f;--b:#c26a08;--dark:#3d2002}
+.tbar{display:flex;align-items:center;justify-content:space-between;gap:2cqw;background:var(--cream);color:var(--ink);margin:0 3cqw;border:3px solid #000;padding:1.4cqw 2.4cqw;font:2.1cqw/1.4 'Press Start 2P',monospace}
+.tbar svg{width:5cqw;height:4.4cqw;flex:none}
+.tbar .mid{flex:1;text-align:center}
+.tbar .mid em{font-style:normal;color:#b8336a}
+.title{font-size:8.6cqw;margin:3cqw 0 2.6cqw;line-height:1.15}
+.key{display:flex;justify-content:center;align-items:center;gap:3cqw;margin:0 4cqw 2.4cqw;background:var(--dark);border:3px solid #000;outline:3px solid var(--gold);padding:1.6cqw 2cqw}
+.key .ki{display:flex;gap:1cqw}.key .ki img{width:7cqw;height:7cqw}
+.key span{font:2.3cqw/1.5 'Press Start 2P',monospace;text-align:left}
+.key b{display:block;color:var(--gold);font-weight:400}
+.panel{margin:0 4cqw;background:var(--dark);border:3px solid #000;outline:3px solid var(--gold);padding:2.2cqw}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:2cqw;font:2.1cqw/1.6 'Press Start 2P',monospace;padding:0 .5cqw 1.8cqw;text-align:left}
+.phead .status{color:var(--gold);text-align:right}
+.play{position:relative;height:clamp(300px,calc(100dvh - 420px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),540px)}
+.cells{position:absolute;inset:0;display:grid}
+.cell{display:grid;place-items:center;transition:transform .3s steps(3)}
+.cell img{width:min(13cqw,8dvh);height:auto}
+.cell.hit{background:radial-gradient(circle,rgba(255,210,63,.75),transparent 65%);transform:scale(1.12)}
+.cell.bonus{background:radial-gradient(circle,rgba(255,111,174,.55),transparent 65%)}
+.play canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;image-rendering:pixelated}
+.play.clear canvas{transition:opacity .5s steps(5);opacity:0;pointer-events:none}
+.stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-10deg) scale(2);opacity:0;font:5.6cqw 'Press Start 2P',monospace;padding:2.4cqw 3cqw;border:4px solid #000;outline:4px solid currentColor;color:var(--gold);background:var(--dark);transition:all .3s steps(4);pointer-events:none;white-space:nowrap;text-shadow:3px 3px 0 #000}
+.stamp.lose{color:#d9c9a3;font-size:4.2cqw}
+.stamp.on{opacity:1;transform:translate(-50%,-50%) rotate(-10deg) scale(1)}
+.toast{position:absolute;left:50%;top:8%;z-index:3;transform:translate(-50%,-10px);opacity:0;width:max-content;max-width:90%;background:var(--cream);color:var(--ink);border:4px solid #000;box-shadow:4px 4px 0 #000;padding:8px 12px;font:20px/1.1 VT323,monospace;transition:all .25s steps(3);pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.tfoot{display:flex;align-items:center;gap:3cqw;padding:2.6cqw 4cqw 3.4cqw}
+.scan{flex:1;background:var(--dark);border:3px solid #000;padding:1.4cqw;font:1.9cqw/1.6 'Press Start 2P',monospace;text-align:center}
+.code{background:#fff;color:#000;border:3px solid #000;padding:1cqw 1.6cqw}
+.bars{display:flex;height:5cqw;gap:.4cqw;justify-content:center}.bars i{background:#000;width:.6cqw}.bars i.w{width:1.2cqw}
+.code span{display:block;font:1.7cqw 'Press Start 2P',monospace;margin-top:.8cqw}
+.controls{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px;padding-bottom:6px}
+</style>
+<section class="screen" id="play">
+  <div class="progress" id="progress"></div>
+  <div class="stage" id="stage"></div>
+  <div class="controls">
+    <button class="btn" id="next" disabled>Next ticket</button>
+    <button class="link" id="revealAll">Reveal this ticket</button>
+  </div>
+</section>
+
+<!-- ================= DIALOG BOX ================= -->
+<style>
+.sheet{position:fixed;inset:0;z-index:8;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet.on{opacity:1;pointer-events:auto}
+.sheet .in{width:min(100% - 20px,500px);margin-bottom:calc(14px + env(safe-area-inset-bottom));background:var(--ink);color:var(--cream);border:4px solid #000;outline:4px solid var(--cream);box-shadow:inset 0 0 0 4px #000,0 0 0 8px #000;padding:22px 20px 20px;text-align:center;transform:translateY(120%);transition:transform .4s steps(6);max-height:86dvh;overflow:auto}
+.sheet.on .in{transform:none}
+.sheet .won{font-size:clamp(18px,6vw,26px);margin-bottom:10px}
+.sheet .gi{display:flex;justify-content:center;margin:6px 0 10px}.sheet .gi img,.sheet .gi svg{width:72px;height:72px}
+.sheet h3{font:400 clamp(11px,3.4vw,14px)/1.6 'Press Start 2P',monospace;margin:0 0 10px;color:var(--gold)}
+.sheet p{margin:0 auto 10px;max-width:34ch;font-size:24px;line-height:1.15}
+.sheet .note{color:var(--pink)}
+.sheet .row{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="in" id="sheetIn"></div></div>
+
+<!-- ================= PRIZE DOCUMENT VIEWER ================= -->
+<style>
+.viewer{position:fixed;inset:0;z-index:10;background:#0e0b09;display:none;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.viewer.on{display:flex}
+.vbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:var(--panel);border-bottom:4px solid #000}
+.vbar b{font:400 13px 'Press Start 2P',monospace;color:var(--gold)}
+.vscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.vscroll img{display:block;width:min(100%,900px);height:auto;border:4px solid #000;background:#fff;cursor:zoom-in}
+.vscroll.zoom{align-items:flex-start}.vscroll.zoom img{width:220%;max-width:none;cursor:zoom-out}
+.vhint{margin:0;padding:8px;text-align:center;font-size:20px;color:#d9c9a3}
+</style>
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vtitle">
+  <div class="vbar"><b id="vtitle"></b><button class="btn" id="vclose" style="min-height:44px;padding:10px 12px;font-size:11px">Close ✕</button></div>
+  <div class="vscroll" id="vscroll"></div>
+  <p class="vhint">Tap a page to zoom in or out</p>
+</div>
+
+<!-- ================= GAME COMPLETE ================= -->
+<style>
+#end h2{font-size:clamp(18px,6vw,30px);margin:0}
+.prizes{display:grid;gap:12px;width:min(100%,460px)}
+.pz{display:flex;gap:14px;align-items:center;text-align:left;background:var(--panel);border:4px solid #000;box-shadow:inset 0 0 0 3px var(--gold2),6px 6px 0 #000;padding:12px 14px}
+.pz img{width:52px;height:52px;flex:none}
+.pz h3{margin:0 0 4px;font:400 11px/1.6 'Press Start 2P',monospace;color:var(--gold)}
+.pz p{margin:0;font-size:21px;line-height:1.1;color:#d9c9a3}
+.pz .link{padding:0;min-height:40px;color:var(--pink)}
+.finale{font:400 clamp(12px,3.6vw,15px)/1.7 'Press Start 2P',monospace;color:var(--pink);max-width:26ch;margin:6px 0 0;text-shadow:3px 3px 0 #000}
+</style>
+<section class="screen" id="end">
+  <h2 class="ext">GAME COMPLETE!<br>YOU WON IT ALL</h2>
+  <div class="prizes" id="prizes"></div>
+  <p class="finale" id="finale"></p>
+  <button class="link reread">Read my card again</button>
+  <button class="link" id="again">Play the scratchies again</button>
+  <button class="btn" id="restartAll">↺ Restart everything (show a friend!)</button>
+</section>
+
+<canvas id="fx" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9"></canvas>
+<div id="crt" aria-hidden="true"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/* ================= PERSONALISE HERE ================= */
+const NAME = "Gorgeous";
+const PRESENTS = Array.from({length:7},()=>({}));   // 7 physical presents, numbered 1–7
+const GIFTS = [
+  { icon:"🎾", title:"Australian Open 2027",
+    text:"Two tickets to the night session at Rod Laver Arena, Tuesday 19 January.",
+    note:"Game, set, match… date night at the tennis.",
+    doc:"Your tickets", pages:["prizes/ao-1.jpg"] },
+  { icon:"🏔️", title:"Two nights at Cradle Mountain Lodge",
+    text:"A two-night escape at Peppers Cradle Mountain Lodge, on the edge of Tasmania's World Heritage-listed national park.",
+    note:"Log fires, alpine spa, wilderness walks… and me.",
+    doc:"Your lodge", pages:["prizes/cradle-1.jpg","prizes/cradle-2.jpg","prizes/cradle-3.jpg","prizes/cradle-4.jpg"] }
+];
+const WINS = {2:0, 5:1};          // ticket number : which gift it wins
+const COLS = 4, ROWS = 6;
+const WIN_ICON = "🎁", BONUS_ICON = "💌";
+const DECOYS = ["🍓","🧁","🎈","🍀","💎","🦋","🍒","🌈","🍾","🦘","🐨","☕","🍷","🌸","⭐","🌙","🍕","🎂"];
+const BONUS = ["Bonus! One free back scratch, redeemable anytime","Bonus! You're even cuter than this ticket","Bonus! One breakfast in bed, on Beau","Bonus! A big squishy hug, collect in person","Bonus! One 'you were right' card"];
+const LOSE_LINES = ["So close! Keep going…","Not this one — the luck's warming up","Nope! But your odds are looking great"];
+const FINALE = "Happy birthday. Here's to another year of adventures together ♥";
+/* ==================================================== */
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const rnd=a=>a[Math.random()*a.length|0];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const N=5,KEY='bday-jackpot-v4',NP=PRESENTS.length;
+if(location.hash==='#start-over'){try{localStorage.removeItem(KEY)}catch(e){}history.replaceState(null,'',location.pathname)}
+
+let S={stage:'card',idx:0,read:false,opened:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stage)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0)}
+
+/* ---------- pixel art ---------- */
+const SPR={
+  heart:[".XX.XX.","XXXXXXX","XXXXXXX",".XXXXX.","..XXX..","...X..."],
+  clover:[".XX.XX.","XXXXXXX","XXXXXXX",".XXXXX.","XXXXXXX","XX.X.XX","...X...","...X..."],
+  gift:["..X.X..","XXXXXXX","XXXXXXX","...X...","XX.X.XX","XX.X.XX","XX.X.XX","XXXXXXX"]
+};
+function pxsvg(el){const p=SPR[el.dataset.px],c=el.dataset.c||'#fff',w=p[0].length,h=p.length;
+  el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.innerHTML=p.map((r,y)=>[...r].map((ch,x)=>ch==='X'?`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`:'').join('')).join('')}
+document.querySelectorAll('svg[data-px]').forEach(pxsvg);
+const pxCache={};
+function pixEmoji(e,n=16){ // emoji squashed to a tiny canvas then shown pixelated
+  if(pxCache[e])return pxCache[e];
+  const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');
+  x.textAlign='center';x.textBaseline='middle';x.font=`${n*.82}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;x.fillText(e,n/2,n/2+n*.06);
+  return pxCache[e]=c.toDataURL();
+}
+const pimg=(e,cls='')=>`<img class="px ${cls}" src="${pixEmoji(e)}" alt="${esc(e)}">`;
+
+/* ---------- chiptune sfx ---------- */
+let AC=null,muted=false;try{muted=localStorage.getItem(KEY+'-mute')==='1'}catch(e){}
+const muteBtn=$('#mute');const paintMute=()=>muteBtn.textContent=muted?'♪ OFF':'♪ ON';paintMute();
+muteBtn.onclick=()=>{muted=!muted;paintMute();try{localStorage.setItem(KEY+'-mute',muted?'1':'0')}catch(e){}};
+function tone(f,d=.08,type='square',v=.06,when=0){
+  if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}
+}
+const sfx={
+  blip:()=>tone(880,.05),
+  tick:()=>tone(1400,.025,'square',.04),
+  open:()=>[523,659,784].forEach((f,i)=>tone(f,.09,'square',.06,i*.07)),
+  win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.12,'square',.07,i*.09)),
+  lose:()=>[392,330,262].forEach((f,i)=>tone(f,.16,'triangle',.08,i*.14)),
+  rip:()=>{for(let i=0;i<8;i++)tone(200+Math.random()*900,.03,'sawtooth',.04,i*.025)},
+  scratch:()=>tone(2000+Math.random()*1500,.015,'sawtooth',.012)
+};
+document.addEventListener('click',e=>{if(e.target.closest('.btn,.link'))sfx.blip()});
+
+/* ---------- 3D background: a low-res room of floating loot ---------- */
+let bgTick=()=>{};
+if(window.THREE&&!reduce){
+  const cv=$('#bg3d'),R=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true});
+  const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x0e0b09,6,22);
+  const cam=new THREE.PerspectiveCamera(60,1,.1,50);cam.position.set(0,0,10);
+  scene.add(new THREE.HemisphereLight(0xffe6b0,0x201008,.9));const dl=new THREE.DirectionalLight(0xffd23f,.9);dl.position.set(3,5,4);scene.add(dl);
+  const M=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
+  const coinG=new THREE.CylinderGeometry(.6,.6,.16,8),boxG=new THREE.BoxGeometry(.9,.9,.9),ribG=new THREE.BoxGeometry(.95,.95,.22),leafG=new THREE.IcosahedronGeometry(.32,0);
+  const loot=[];
+  for(let i=0;i<22;i++){
+    let o;const k=i%3;
+    if(k===0){o=new THREE.Mesh(coinG,M(0xffc22e));}
+    else if(k===1){o=new THREE.Group();o.add(new THREE.Mesh(boxG,M(rnd([0xe8402e,0xff6fae,0x3fa9f5,0xb04fd8]))));const r=new THREE.Mesh(ribG,M(0xffd23f));o.add(r);const r2=r.clone();r2.rotation.y=Math.PI/2;o.add(r2)}
+    else{o=new THREE.Group();[[.3,0],[-.3,0],[0,.3],[0,-.3]].forEach(([x,y])=>{const l=new THREE.Mesh(leafG,M(0x52e04a));l.position.set(x,y,0);o.add(l)});const st=new THREE.Mesh(new THREE.BoxGeometry(.1,.6,.1),M(0x1f7a2a));st.position.y=-.55;o.add(st)}
+    o.position.set((Math.random()-.5)*16,(Math.random()-.5)*14,-Math.random()*12);
+    o.userData={vy:.004+Math.random()*.008,rx:(Math.random()-.5)*.02,ry:.005+Math.random()*.02};
+    scene.add(o);loot.push(o);
+  }
+  const size=()=>{const w=innerWidth,h=innerHeight;R.setPixelRatio(1);R.setSize(Math.ceil(w/4),Math.ceil(h/4),false);cam.aspect=w/h;cam.updateProjectionMatrix()};
+  size();addEventListener('resize',size);
+  let last=0;
+  bgTick=t=>{if(t-last<33)return;last=t;loot.forEach(o=>{o.position.y-=o.userData.vy;o.rotation.x+=o.userData.rx;o.rotation.y+=o.userData.ry;if(o.position.y<-8){o.position.y=8;o.position.x=(Math.random()-.5)*16}});R.render(scene,cam)};
+}
+
+/* ---------- envelope & card ---------- */
+$('#seal').onclick=()=>{$('#envwrap').classList.add('open');$('#env').classList.add('opened');sfx.open();buzz([15,30,15]);
+  setTimeout(()=>{show('card');$('#cover').focus({preventScroll:true})},1900)};
+function openCard(instant){
+  const c=$('#cover'),p=$('#paper');
+  if(instant){c.hidden=true;p.classList.remove('closed');return}
+  c.classList.add('open');sfx.open();
+  setTimeout(()=>{c.hidden=true;p.classList.remove('closed');if(!S.read)$('#keep').hidden=false},1000);
+}
+$('#cover').onclick=()=>openCard(false);
+new IntersectionObserver(es=>{
+  if(es.some(e=>e.isIntersecting)&&!$('#paper').classList.contains('closed')){
+    $('#unlock').classList.add('on');$('#keep').hidden=true;
+    if(!S.read){S.read=true;save();burst($('#toGift'),60,.5)}
+  }
+},{threshold:0}).observe($('#endmark'));
+function goOn(){
+  if(S.opened.length<NP)startWheel();
+  else if(S.stage==='play'&&S.idx<N)startTicket();
+  else if(S.stage==='end'||S.idx>=N)ending();
+  else show('intro');
+}
+$('#toGift').onclick=goOn;
+document.querySelectorAll('.reread').forEach(b=>b.onclick=()=>{openCard(true);$('#toGift').textContent='Back to the game ▶';$('#unlock').classList.add('on');show('card')});
+
+/* ---------- LEVEL 2: 3D prize wheel ---------- */
+const WCOL=['#e8402e','#ffd23f','#52e04a','#3fa9f5','#ff6fae','#b04fd8','#ff9a1f'];
+let W=null,wheelTick=()=>{};
+function remaining(){return PRESENTS.map((p,i)=>i).filter(i=>!S.opened.includes(i))}
+function paintInv(){
+  $('#inv').innerHTML=PRESENTS.map((p,i)=>`<div class="slot${S.opened.includes(i)?' done':''}"><b>${i+1}</b><svg class="px" data-px="gift" data-c="${WCOL[i]}"></svg></div>`).join('');
+  $('#inv').querySelectorAll('svg[data-px]').forEach(pxsvg);
+  const left=NP-S.opened.length;
+  $('#wheelSub').textContent=left===NP?`Seven presents are waiting for you. Spin to find out which one you open next.`:left===1?'One present left. Spin it home!':`${left} presents left. Spin again!`;
+}
+function labelTex(txt,color){
+  const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');
+  x.font='bold 16px "Press Start 2P", monospace';x.textAlign='center';x.textBaseline='middle';
+  x.fillStyle='#000';x.fillText(txt,14,14);x.fillStyle=color;x.fillText(txt,12,12);
+  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return t;
+}
+function disposeWheel(){if(!W)return;W.ro&&W.ro.disconnect();if(W.R){W.R.dispose();W.R.forceContextLoss()}W=null}
+function buildWheel(){
+  disposeWheel();const box=$('#wheelbox');box.innerHTML='';
+  const cv=document.createElement('canvas');box.appendChild(cv);
+  const rem=remaining(),n=rem.length,seg=Math.PI*2/n;
+  W={cv,rem,seg,rot:Math.PI/2-seg/2,spinning:false,from:0,to:0,t0:0,dur:4800,lastIdx:-1,three:!!window.THREE};
+  if(W.three){
+    const R=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true});
+    const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,30);cam.position.set(1.4,-1.1,8.2);cam.lookAt(0,-.45,0);
+    sc.add(new THREE.AmbientLight(0xffffff,.55));const pl=new THREE.PointLight(0xffe0a0,1.1,20);pl.position.set(2,2,5);sc.add(pl);
+    const M=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
+    const g=new THREE.Group();sc.add(g);
+    const back=new THREE.Mesh(new THREE.CylinderGeometry(2.08,2.08,.3,24),M(0x2b2018));back.rotation.x=Math.PI/2;back.position.z=-.16;g.add(back);
+    rem.forEach((pi,k)=>{
+      const s=new THREE.Mesh(new THREE.CircleGeometry(1.9,Math.max(3,Math.ceil(24/n)),k*seg,seg),new THREE.MeshLambertMaterial({color:WCOL[pi],flatShading:true}));g.add(s);
+      const mid=k*seg+seg/2,lab=new THREE.Mesh(new THREE.PlaneGeometry(.85,.85),new THREE.MeshBasicMaterial({map:labelTex(String(pi+1),'#fff'),transparent:true}));
+      lab.position.set(Math.cos(mid)*1.25,Math.sin(mid)*1.25,.02);lab.rotation.z=mid-Math.PI/2;g.add(lab);
+      const peg=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.22),M(0xffd23f));peg.position.set(Math.cos(k*seg)*1.95,Math.sin(k*seg)*1.95,.08);g.add(peg);
+      if(n>1){const div=new THREE.Mesh(new THREE.BoxGeometry(1.9,.05,.03),M(0x000000));div.position.set(Math.cos(k*seg)*.95,Math.sin(k*seg)*.95,.02);div.rotation.z=k*seg;g.add(div)}
+    });
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(1.98,.1,4,24),M(0xc98a14));g.add(rim);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.3,8),M(0xffd23f));hub.rotation.x=Math.PI/2;hub.position.z=.1;g.add(hub);
+    const ptr=new THREE.Mesh(new THREE.ConeGeometry(.2,.5,4),M(0xe8402e));ptr.rotation.z=Math.PI;ptr.position.set(0,2.2,.25);sc.add(ptr);
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.4,1.6,.4),M(0x3a2a1c));post.position.set(0,-2.6,-.3);sc.add(post);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(2.4,.3,1.2),M(0x2b2018));base.position.set(0,-3.4,-.3);sc.add(base);
+    const size=()=>{const w=cv.clientWidth||300;R.setPixelRatio(1);R.setSize(Math.ceil(w/2.5),Math.ceil(w/2.5),false)};size();
+    W.ro=new ResizeObserver(size);W.ro.observe(cv);
+    W.draw=()=>{g.rotation.z=W.rot;R.render(sc,cam)};W.ptr=ptr;W.R=R;
+  }else{
+    const x=cv.getContext('2d');
+    W.draw=()=>{const s=cv.width=cv.height=120;x.imageSmoothingEnabled=false;const c=s/2,r=s*.45;x.clearRect(0,0,s,s);
+      rem.forEach((pi,k)=>{x.beginPath();x.moveTo(c,c);x.arc(c,c,r,-(W.rot+k*seg)-seg,-(W.rot+k*seg));x.closePath();x.fillStyle=WCOL[pi];x.fill();x.stroke();
+        const m=-(W.rot+k*seg+seg/2);x.fillStyle='#fff';x.font='10px "Press Start 2P",monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(pi+1,c+Math.cos(m)*r*.65,c+Math.sin(m)*r*.65)});
+      x.fillStyle='#e8402e';x.beginPath();x.moveTo(c-6,2);x.lineTo(c+6,2);x.lineTo(c,14);x.fill()};
+  }
+  wheelTick=()=>{if(!W)return;
+    if(W.spinning){const p=Math.min(1,(performance.now()-W.t0)/W.dur),e=1-Math.pow(1-p,4);W.rot=W.from+(W.to-W.from)*e;
+      const idx=Math.floor(((Math.PI/2-W.rot)%(Math.PI*2)+Math.PI*4)%(Math.PI*2)/W.seg);
+      if(idx!==W.lastIdx){W.lastIdx=idx;sfx.tick();if(W.ptr)W.ptr.rotation.z=Math.PI+.35}
+      if(W.ptr)W.ptr.rotation.z+=(Math.PI-W.ptr.rotation.z)*.3;
+      if(p>=1){W.spinning=false;landed()}}
+    W.draw();
+  };
+}
+function startWheel(){S.stage='wheel';save();show('wheel');paintInv();
+  const go=()=>{buildWheel();$('#spin').disabled=false};
+  if(document.fonts&&document.fonts.load)Promise.race([document.fonts.load('16px "Press Start 2P"'),new Promise(r=>setTimeout(r,1500))]).then(go);else go();
+}
+$('#spin').onclick=()=>{
+  if(!W||W.spinning)return;
+  const n=W.rem.length,k=Math.random()*n|0;W.pick=W.rem[k];
+  const target=Math.PI/2-(k*W.seg+W.seg*(.2+Math.random()*.6));
+  let to=target;while(to<W.rot+Math.PI*2*(reduce?1:5))to+=Math.PI*2;
+  Object.assign(W,{from:W.rot,to,t0:performance.now(),spinning:true,dur:reduce?800:4800});
+  $('#spin').disabled=true;buzz(10);
+};
+function typeIn(el,txt){el.textContent='';let i=0;const go=()=>{el.textContent=txt.slice(0,++i);if(i%2===0)tone(600+Math.random()*200,.02,'square',.02);if(i<txt.length)setTimeout(go,reduce?0:18)};go()}
+function landed(){
+  const i=W.pick,p=PRESENTS[i];sfx.win();buzz([30,40,30]);burst($('#wheelbox'),70,.5);
+  dialog(`<div class="won ext" id="sheetTitle">PRESENT #${i+1}!</div>
+    <div class="gi"><svg class="px" data-px="gift" data-c="${WCOL[i]}"></svg></div>
+    <h3>GO GRAB PRESENT NUMBER ${i+1}</h3><p id="clue"></p>
+    <div class="row"><button class="btn" id="opened">I opened it! ✓</button></div>`);
+  typeIn($('#clue'),rnd(['Find it, rip it, love it.','Go on, tear into it!','Ooh, this is a good one…','Rip that paper to shreds!','No peeking at the others…']));
+  $('#opened').onclick=()=>{
+    if(!S.opened.includes(i))S.opened.push(i);save();closeDialog();burst($('#inv'),60,.5);
+    if(S.opened.length>=NP){S.stage='intro';save();setTimeout(allOpened,350)}
+    else setTimeout(()=>{paintInv();buildWheel();$('#spin').disabled=false},300);
+  };
+}
+function allOpened(){
+  paintInv();sfx.win();
+  dialog(`<div class="won ext" id="sheetTitle">ALL 7 OPENED!</div>
+    <p>Not bad, birthday girl. But wait… there's a <b style="color:var(--gold);font-weight:400">BONUS ROUND</b> with two top prizes up for grabs.</p>
+    <div class="row"><button class="btn red" id="toBonus">Enter bonus round ▶</button></div>`);
+  $('#toBonus').onclick=()=>{closeDialog();disposeWheel();show('intro')};
+}
+function dialog(html){$('#sheetIn').innerHTML=html;$('#sheetIn').querySelectorAll('svg[data-px]').forEach(pxsvg);$('#sheet').classList.add('on');const b=$('#sheetIn .btn');b&&b.focus({preventScroll:true})}
+const closeDialog=()=>$('#sheet').classList.remove('on');
+
+/* ---------- LEVEL 3: tear the pack ---------- */
+const strip=$('#strip'),rip=$('#rip'),pack=$('#pack');let tearing=false,maxP=0,torn=false;
+function tearTo(p){if(p>maxP+.05)sfx.scratch();maxP=Math.max(maxP,p);rip.style.width=(maxP*100)+'%';if(maxP>.82&&!torn)openPack()}
+strip.addEventListener('pointerdown',e=>{tearing=true;strip.setPointerCapture(e.pointerId);mv(e)});
+strip.addEventListener('pointermove',e=>{if(tearing)mv(e)});
+strip.addEventListener('pointerup',()=>{tearing=false;if(!torn&&maxP<.15)tearTo(maxP+.34)});
+strip.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tearTo(1)}});
+function mv(e){const r=pack.getBoundingClientRect();tearTo(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)));buzz(4)}
+function openPack(){
+  torn=true;tearTo(1);pack.classList.add('ripped');$('#swipe').textContent='HERE THEY COME…';sfx.rip();buzz([20,40,30]);
+  burst(pack,100,.15);setTimeout(()=>{S.stage='play';S.idx=0;save();startTicket()},1500);
+}
+
+/* ---------- LEVEL 4: scratchies ---------- */
+let T=null;const CELLS=COLS*ROWS,SC=3;
+function layout(n){
+  const w=WINS[n],icons=[BONUS_ICON];
+  if(w!=null)icons.push(WIN_ICON,WIN_ICON,WIN_ICON);else icons.push(WIN_ICON,WIN_ICON);
+  while(icons.length<CELLS)icons.push(rnd(DECOYS));
+  return{win:w==null?null:w,icons:shuffle(icons)};
+}
+const bars=()=>Array.from({length:26},()=>`<i class="${Math.random()<.35?'w':''}"></i>`).join('');
+function startTicket(){
+  show('play');
+  const n=S.idx+1,L=layout(n);
+  $('#progress').innerHTML=`TICKET ${n}/${N}&nbsp;`+Array.from({length:N},(_,k)=>`<i class="${k<S.idx?'done':k===S.idx?'now':''}"></i>`).join('');
+  $('#stage').innerHTML=`
+  <article class="ticket" data-h="${S.idx}">
+    <div class="tbar"><svg class="px" data-px="heart" data-c="#e8402e"></svg><span class="mid">MADE FOR <em>${esc(NAME.toUpperCase())}</em></span><span>$0</span></div>
+    <div class="title ext">BIRTHDAY<br>JACKPOT</div>
+    <div class="key"><span class="ki">${pimg(WIN_ICON)}${pimg(WIN_ICON)}${pimg(WIN_ICON)}</span><span>FIND 3 TO WIN<b>A TOP PRIZE!</b></span></div>
+    <div class="panel">
+      <div class="phead"><span>SCRATCH ${CELLS} COINS<br>${esc(BONUS_ICON)} = BONUS</span><span class="status" id="status">SCRATCH AWAY!</span></div>
+      <div class="play" id="playArea">
+        <div class="cells" style="grid-template-columns:repeat(${COLS},1fr);grid-template-rows:repeat(${ROWS},1fr)">${L.icons.map(c=>`<div class="cell">${pimg(c)}</div>`).join('')}</div>
+        <canvas id="foil" aria-label="Scratch area"></canvas>
+        <div class="stamp" id="stamp"></div><div class="toast" id="toast"></div>
+      </div>
+    </div>
+    <div class="tfoot">
+      <div class="scan">SCRATCH &amp; WIN<br>VALID FOR 1 BIRTHDAY</div>
+      <div class="code"><div class="bars">${bars()}</div><span>0512-LOVE-00${n}</span></div>
+    </div>
+  </article>`;
+  $('#stage').querySelectorAll('svg[data-px]').forEach(pxsvg);
+  T={n,...L,done:false,touched:false,open:new Set(),bonus:false,cv:$('#foil')};
+  T.ctx=T.cv.getContext('2d',{willReadFrequently:true});
+  $('#next').disabled=true;$('#next').textContent=n===N?'See my prizes':'Next ticket';$('#revealAll').hidden=false;
+  requestAnimationFrame(()=>{drawFoil();bindFoil()});
+}
+function geo(){const W=T.cv.width,H=T.cv.height,cw=W/COLS,ch=H/ROWS,r=Math.min(cw,ch)*.44;return{cw,ch,r}}
+const ctr=(k,g)=>({x:(k%COLS+.5)*g.cw,y:((k/COLS|0)+.5)*g.ch});
+function drawFoil(){
+  const cv=T.cv,b=cv.getBoundingClientRect();cv.width=Math.max(1,Math.round(b.width/SC));cv.height=Math.max(1,Math.round(b.height/SC));
+  const c=T.ctx,G=geo(),r=Math.floor(G.r);c.globalCompositeOperation='source-over';c.clearRect(0,0,cv.width,cv.height);c.imageSmoothingEnabled=false;
+  c.font=`${Math.max(6,Math.round(r*.9))}px "Press Start 2P",monospace`;c.textAlign='center';c.textBaseline='middle';
+  for(let k=0;k<CELLS;k++){
+    const{x,y}=ctr(k,G),X=Math.round(x),Y=Math.round(y);
+    c.fillStyle='#000';c.beginPath();c.arc(X+1,Y+2,r,0,7);c.fill();
+    c.fillStyle='#8a5a0a';c.beginPath();c.arc(X,Y,r,0,7);c.fill();
+    c.fillStyle='#ffc22e';c.beginPath();c.arc(X,Y,r-2,0,7);c.fill();
+    c.fillStyle='#ffe58a';c.beginPath();c.arc(X-r*.25,Y-r*.25,r*.45,0,7);c.fill();
+    c.fillStyle='#c98a14';c.fillRect(X-r+3,Y+r*.35,(r-3)*2,2);
+    c.fillStyle='#8a5a0a';c.fillText('$',X+1,Y+1);
+  }
+}
+function bindFoil(){
+  const cv=T.cv;let down=false,last=null,m=0;
+  const pt=e=>{const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/SC,y:(e.clientY-b.top)/SC}};
+  const line=(a,b)=>{const c=T.ctx;c.globalCompositeOperation='destination-out';c.lineCap=c.lineJoin='square';c.lineWidth=Math.max(4,geo().r*1.1);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()};
+  cv.addEventListener('pointerdown',e=>{if(T.done)return;down=true;T.touched=true;cv.setPointerCapture(e.pointerId);last=pt(e);line(last,{x:last.x+.1,y:last.y})});
+  cv.addEventListener('pointermove',e=>{if(!down)return;const p=pt(e);line(last,p);last=p;if(++m%3===0)sfx.scratch();if(m%5===0){check();buzz(3)}});
+  const up=()=>{if(down){down=false;check()}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+}
+function cleared(k){
+  const G=geo(),{x,y}=ctr(k,G),s=Math.max(2,G.r*.55);
+  const d=T.ctx.getImageData(x-s,y-s,s*2,s*2).data;let cl=0,t=0;
+  for(let i=3;i<d.length;i+=4){t++;if(d[i]<40)cl++}return cl/t;
+}
+const count=icon=>[...T.open].filter(k=>T.icons[k]===icon).length;
+const MOODS=["SCRATCH AWAY!","KEEP GOING…","OOH, ANYTHING?","FEELING LUCKY?","NEARLY THERE…"];
+function status(){if(T.done)return;$('#status').textContent=MOODS[Math.min(MOODS.length-1,Math.floor(T.open.size/CELLS*MOODS.length*1.1))]}
+let toastTimer;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),2600)}
+function check(){
+  if(T.done)return;
+  for(let k=0;k<CELLS;k++)if(!T.open.has(k)&&cleared(k)>.45){
+    T.open.add(k);
+    if(T.icons[k]===BONUS_ICON&&!T.bonus){T.bonus=true;document.querySelectorAll('.cell')[k].classList.add('bonus');toast(BONUS[(T.n-1)%BONUS.length]);sfx.open();buzz([20,30,20])}
+  }
+  status();
+  if(T.win!=null&&count(WIN_ICON)>=3)finish();
+  else if(T.win==null&&T.open.size>=CELLS*.8)finish();
+}
+function finish(){
+  T.done=true;$('#playArea').classList.add('clear');$('#revealAll').hidden=true;
+  const st=$('#stamp'),cells=document.querySelectorAll('.cell');
+  cells.forEach((c,k)=>{if(T.icons[k]===BONUS_ICON)c.classList.add('bonus')});
+  if(!T.bonus){T.bonus=true;setTimeout(()=>toast(BONUS[(T.n-1)%BONUS.length]),900)}
+  if(T.win!=null){
+    cells.forEach((c,k)=>{if(T.icons[k]===WIN_ICON)c.classList.add('hit')});
+    st.textContent='WINNER!';st.className='stamp';$('#status').textContent='3 × 🎁 !!!';
+    setTimeout(()=>{st.classList.add('on');sfx.win();buzz([40,60,40,60,120]);burst($('#playArea'),T.n===N?260:160)},250);
+    setTimeout(()=>prize(T.win),1800);
+  }else{
+    st.textContent='NOT A WINNER';st.className='stamp lose';setTimeout(()=>{st.classList.add('on');sfx.lose()},250);
+    setTimeout(()=>{$('#status').textContent=LOSE_LINES[[1,3,4].indexOf(T.n)%LOSE_LINES.length]||LOSE_LINES[0]},400);
+  }
+  $('#next').disabled=false;S.idx=T.n;save();
+}
+function prize(i){
+  const g=GIFTS[i];
+  dialog(`<div class="won ext" id="sheetTitle">YOU WON!</div><div class="gi">${pimg(g.icon)}</div>
+   <h3>${esc(g.title)}</h3><p>${esc(g.text)}</p><p class="note">${esc(g.note)}</p>
+   <div class="row"><button class="btn" id="openDoc">Open: ${esc(g.doc)}</button>
+   <button class="link" id="claim">${T.n===N?'See all my prizes ▶':'Keep playing ▶'}</button></div>`);
+  $('#openDoc').onclick=()=>viewDoc(i);
+  $('#claim').onclick=()=>{closeDialog();if(T.n===N)setTimeout(ending,300)};
+}
+function viewDoc(i){
+  const g=GIFTS[i],v=$('#vscroll');$('#vtitle').textContent=g.doc.toUpperCase();v.classList.remove('zoom');
+  v.innerHTML=g.pages.map((src,k)=>`<img src="${esc(src)}" alt="${esc(g.title)}, page ${k+1}">`).join('');
+  v.scrollTop=0;$('#viewer').classList.add('on');$('#vclose').focus({preventScroll:true});
+}
+$('#vscroll').addEventListener('click',e=>{if(e.target.tagName==='IMG'){$('#vscroll').classList.toggle('zoom');e.target.scrollIntoView({block:'nearest'})}});
+$('#vclose').onclick=()=>$('#viewer').classList.remove('on');
+$('#next').onclick=()=>{if(T.n===N){ending();return}startTicket()};
+$('#revealAll').onclick=()=>{if(!T||T.done)return;T.ctx.clearRect(0,0,T.cv.width,T.cv.height);finish()};
+
+function ending(){
+  S.stage='end';S.idx=N;save();show('end');
+  $('#prizes').innerHTML=GIFTS.map((g,i)=>`<div class="pz">${pimg(g.icon)}<div><h3>${esc(g.title)}</h3><p>${esc(g.text)}</p><button class="link" data-doc="${i}">Open: ${esc(g.doc)}</button></div></div>`).join('')
+   +`<div class="pz">${pimg('🎁')}<div><h3>+ 7 PRESENTS</h3><p>Unwrapped, every last one.</p></div></div>`;
+  $('#prizes').querySelectorAll('[data-doc]').forEach(b=>b.onclick=()=>viewDoc(+b.dataset.doc));
+  $('#finale').textContent=FINALE;setTimeout(()=>{burst($('#end h2'),200,.3);sfx.win()},300);
+}
+function askReset(){
+  dialog(`<div class="won ext" id="sheetTitle">RESTART?</div>
+    <p>This wipes your progress and starts again from the envelope. Perfect for showing someone else.</p>
+    <div class="row"><button class="btn red" id="doReset">Yes, restart</button><button class="link" id="noReset">Cancel</button></div>`);
+  $('#doReset').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}sfx.open();setTimeout(()=>location.reload(),250)};
+  $('#noReset').onclick=closeDialog;
+}
+$('#resetBtn').onclick=askReset;$('#restartAll').onclick=askReset;
+$('#again').onclick=()=>{S.stage='intro';S.idx=0;save();location.reload()};
+
+/* ---------- pixel confetti ---------- */
+const fx=$('#fx'),fc=fx.getContext('2d');let parts=[],run=false;
+const cols=["#ffd23f","#52e04a","#e8402e","#ff6fae","#3fa9f5","#f6ead0"];
+const sizeFx=()=>{fx.width=Math.ceil(innerWidth/3);fx.height=Math.ceil(innerHeight/3);fx.style.imageRendering='pixelated'};sizeFx();addEventListener('resize',sizeFx);
+function burst(el,n,yf=.45){
+  if(reduce)return;const r=el.getBoundingClientRect(),x=(r.left+r.width/2)/3,y=(r.top+r.height*yf)/3;
+  for(let k=0;k<n;k++){const a=Math.random()*Math.PI*2,v=1.5+Math.random()*3.5;
+    parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-3,s:1+(Math.random()*3|0),c:cols[k%cols.length],life:0})}
+  if(!run){run=true;requestAnimationFrame(tick)}
+}
+function tick(){
+  fc.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.life<150&&p.y<fx.height+10);
+  for(const p of parts){p.vy+=.12;p.vx*=.98;p.x+=p.vx;p.y+=p.vy;p.life++;fc.fillStyle=p.c;fc.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}
+  if(parts.length)requestAnimationFrame(tick);else{run=false;fc.clearRect(0,0,fx.width,fx.height)}
+}
+addEventListener('resize',()=>{if(T&&!T.done&&!T.touched&&$('#play').classList.contains('on'))drawFoil()});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(T&&!T.touched&&!T.done)drawFoil()});
+
+/* ---------- start / resume ---------- */
+(function loop(t){bgTick(t);wheelTick(t);requestAnimationFrame(loop)})(0);
+if(!S.read)show('env');else goOn();
+}
+</script>
+</body>
+</html>
